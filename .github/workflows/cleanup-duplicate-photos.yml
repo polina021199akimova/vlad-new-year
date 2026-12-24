@@ -1,0 +1,35 @@
+name: One-time cleanup of duplicate secret photos
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove the two duplicated figures from the secret message
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("index.html")
+          s = p.read_text(encoding="utf-8")
+          patterns = [
+              r'<figure><img src="data:image/jpeg;base64,[^"]+" alt="Наша семья вместе"></figure>',
+              r'<figure><img src="data:image/jpeg;base64,[^"]+" alt="Мы втроём — наша семья"></figure>',
+          ]
+          for pattern in patterns:
+              s, n = re.subn(pattern, "", s, count=1)
+              if n != 1:
+                  raise SystemExit("Expected duplicate photo not found exactly once; no changes committed.")
+          p.write_text(s, encoding="utf-8")
+          PY
+      - name: Commit cleaned page
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Remove duplicated photos from secret message" || exit 0
+          git push
